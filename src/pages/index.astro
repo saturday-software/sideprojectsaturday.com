@@ -4,6 +4,8 @@ import { actions } from "astro:actions";
 import { getCurrentSaturday, getNextSaturday } from "@/lib/dates";
 import { ensureEvent, isEventCancelled } from "@/lib/events";
 import { env } from "cloudflare:workers";
+import HiatusNotice from "@/components/HiatusNotice.astro";
+import { ON_HIATUS } from "@/lib/hiatus";
 
 const result = Astro.getActionResult(actions.subscribe);
 const message = result?.data?.message;
@@ -12,7 +14,7 @@ const error = result?.error?.message;
 // Find the next non-cancelled Saturday
 let nextSaturday = getCurrentSaturday();
 let cancelled = true;
-for (let i = 0; i < 4; i++) {
+for (let i = 0; !ON_HIATUS && i < 4; i++) {
   await ensureEvent(env.DB, nextSaturday);
   cancelled = await isEventCancelled(env.DB, nextSaturday);
   if (!cancelled) break;
@@ -52,6 +54,8 @@ if (!cancelled) {
     A small meetup every Saturday morning from 9am til noon in downtown Brooklyn that carves out a space to make progress on your side project with like minded builders and to see what others are working on.
   </p>
 
+  {ON_HIATUS && <HiatusNotice />}
+
   {message && <div class="message success">{message}</div>}
   {error && <div class="message error">{error}</div>}
 
@@ -63,7 +67,7 @@ if (!cancelled) {
   >
     <div class="field-row" style="margin-bottom: 6px;">
       <label for="email" style="margin-bottom: 0; white-space: nowrap;"
-        >Join us</label
+        >{ON_HIATUS ? "Hear when we're back" : "Join us"}</label
       >
     </div>
     <div
@@ -84,10 +88,12 @@ if (!cancelled) {
 
   <div slot="after" class="after-window">
     {nextEventLabel && <span class="next-event-badge">{nextEventLabel}</span>}
-    <p class="attribution">
-    Hosted at <a href="https://www.val.town" target="_blank">val.town</a>.
-    They're <a href="https://www.val.town/careers" target="_blank">hiring</a>.
-    </p>
+    {!ON_HIATUS && (
+      <p class="attribution">
+      Hosted at <a href="https://www.val.town" target="_blank">val.town</a>.
+      They're <a href="https://www.val.town/careers" target="_blank">hiring</a>.
+      </p>
+    )}
   </div>
 </Layout>
 

@@ -57,6 +57,12 @@ const ACCOUNT_ID = "6de942b9cdb2c3f3d040fdbe3c1975c5";
 
 const PROJECT_NAME = process.env.PROJECT_NAME?.trim() || "sideprojectsaturday";
 
+/** The prod zone. Email Routing is already enabled on it (MX → Cloudflare). */
+const PROD_ZONE = "sideprojectsaturday.com";
+
+/** Hosting offers sent to host@ are forwarded here. */
+const HOST_FORWARD = { from: "host@sideprojectsaturday.com", to: "sps@just-be.dev" } as const;
+
 /** Where prod serves. The custom domain is attached outside this stack. */
 const PROD_URL = "https://sideprojectsaturday.com";
 
@@ -66,7 +72,11 @@ const PROD = {
   d1DatabaseId: "fbd35c52-b517-47b8-9569-c372022d64da",
   kvCacheNamespaceId: "57a569810f7842b59e61b4135e2079e1",
   r2ImagesBucket: "sps-images",
-  crons: ["0 13 * * WED", "0 13 * * FRI"],
+  /**
+   * Empty while on hiatus (src/lib/hiatus.ts). The weekly crons were
+   * "0 13 * * WED" (announcement) and "0 13 * * FRI" (reminder).
+   */
+  crons: [] as string[],
   /**
    * Worker secrets, as live on `side-project` (checked with
    * `cf workers secrets list` on 2026-11-11). Alchemy doesn't know
@@ -200,6 +210,21 @@ export default Alchemy.Stack(
           ...PROD.secrets.map((name) => ({ type: "inherit" as const, name })),
         ],
       });
+
+      // Forward host@ to Justin through Cloudflare Email Routing. The
+      // destination is account-scoped and must be verified (Cloudflare
+      // emails a link on first creation) before mail is delivered. The rule
+      // has a literal matcher, so it runs ahead of the zone catch-all that
+      // feeds the Worker's `email` handler.
+      yield* Cloudflare.Email.Address("HostForwardDestination", {
+        email: HOST_FORWARD.to,
+      }).pipe(Alchemy.RemovalPolicy.retain());
+      yield* Cloudflare.Email.Rule("HostForward", {
+        zone: PROD_ZONE,
+        name: "Forward host@ to sps@just-be.dev",
+        matchers: [{ type: "literal", field: "to", value: HOST_FORWARD.from }],
+        actions: [{ type: "forward", value: [HOST_FORWARD.to] }],
+      }).pipe(Alchemy.AdoptPolicy.adopt(true));
 
       return { url: PROD_URL };
     }

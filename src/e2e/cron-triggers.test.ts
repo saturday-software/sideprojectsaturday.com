@@ -12,27 +12,17 @@ declare module "vitest/browser" {
   }
 }
 
-describe("e2e: cron triggers", () => {
-  test("Wednesday cron sends announcement email to subscribers", async () => {
-    const email = `cron-wed-${Date.now()}@example.com`;
-    await commands.seedVerifiedSubscriber(email);
+// Side Project Saturday is on hiatus (src/lib/hiatus.ts): the scheduled
+// handler must not email anyone, even if a cron fires.
+describe("e2e: cron triggers (hiatus)", () => {
+  for (const cron of ["0 13 * * WED", "0 13 * * FRI"]) {
+    test(`"${cron}" sends no email while on hiatus`, async () => {
+      await commands.seedVerifiedSubscriber(`cron-${Date.now()}@example.com`);
 
-    const status = await commands.triggerCron("0 13 * * WED");
-    expect(status).toBe(200);
+      const status = await commands.triggerCron(cron);
+      expect(status).toBe(200);
 
-    const emailBody = await commands.waitForSentEmail(15_000);
-    expect(emailBody).toContain("Side Project Saturday");
-  });
-
-  test("Friday cron sends reminder email to subscribers", async () => {
-    const email = `cron-fri-${Date.now()}@example.com`;
-    await commands.seedVerifiedSubscriber(email);
-
-    const status = await commands.triggerCron("0 13 * * FRI");
-    expect(status).toBe(200);
-
-    const emailBody = await commands.waitForSentEmail(15_000);
-    expect(emailBody).toContain("tomorrow");
-  });
-
+      await expect(commands.waitForSentEmail(5_000)).rejects.toThrow(/No email/);
+    });
+  }
 });

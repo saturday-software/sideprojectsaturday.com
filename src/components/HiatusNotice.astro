@@ -1,0 +1,29 @@
+---
+import { HOST_EMAIL } from "@/lib/hiatus";
+---
+
+<div class="hiatus">
+  <p><strong>Side Project Saturday is on hiatus</strong> until we find a new home.</p>
+  <p>
+    Have a space in Brooklyn that could host us on Saturday mornings? Email
+    <a href={`mailto:${HOST_EMAIL}`}>{HOST_EMAIL}</a>.
+  </p>
+</div>
+
+<style>
+  .hiatus {
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    border: 2px solid #000;
+    background: #fff;
+  }
+
+  .hiatus p {
+    margin: 0;
+  }
+
+  .hiatus p + p {
+    margin-top: 6px;
+  }
+</style>

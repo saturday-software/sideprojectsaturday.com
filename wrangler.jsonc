@@ -72,7 +72,8 @@
     },
   ],
   "triggers": {
-    "crons": ["0 13 * * WED", "0 13 * * FRI"],
+    // Empty while on hiatus (src/lib/hiatus.ts). Were: "0 13 * * WED", "0 13 * * FRI".
+    "crons": [],
   },
   "vars": {
     "SITE_URL": "https://sideprojectsaturday.com",

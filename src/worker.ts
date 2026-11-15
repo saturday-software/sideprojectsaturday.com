@@ -13,6 +13,7 @@ import {
 } from "./email/templates";
 import { getCurrentSaturday } from "./lib/dates";
 import { ensureEvent, isEventCancelled } from "./lib/events";
+import { ON_HIATUS } from "./lib/hiatus";
 import { cleanupExpiredPending, invalidateSubscriberCount } from "./lib/subscribers";
 
 export default {
@@ -54,6 +55,11 @@ export default {
       // Clean up unverified subscribers on every cron run
       const removed = await cleanupExpiredPending(env.DB);
       if (removed > 0) await invalidateSubscriberCount(env.CACHE);
+
+      if (ON_HIATUS) {
+        console.log(`[scheduled] ok cron="${cron}" reason=hiatus`);
+        return;
+      }
 
       if (cron === "0 13 * * WED") {
         // Wednesday: announcement or cancellation
