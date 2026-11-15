@@ -24,6 +24,7 @@ import * as Command from "alchemy/Command";
 import * as Output from "alchemy/Output";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import HostMail, { ForwardDestination } from "./src/host-mail/HostMail.ts";
 
 /**
  * The Saturday Software Cloudflare account. Everything this stack touches
@@ -56,12 +57,6 @@ const ACCOUNT_ID = "6de942b9cdb2c3f3d040fdbe3c1975c5";
 }
 
 const PROJECT_NAME = process.env.PROJECT_NAME?.trim() || "sideprojectsaturday";
-
-/** The prod zone. Email Routing is already enabled on it (MX → Cloudflare). */
-const PROD_ZONE = "sideprojectsaturday.com";
-
-/** Hosting offers sent to host@ are forwarded here. */
-const HOST_FORWARD = { from: "host@sideprojectsaturday.com", to: "sps@just-be.dev" } as const;
 
 /** Where prod serves. The custom domain is attached outside this stack. */
 const PROD_URL = "https://sideprojectsaturday.com";
@@ -211,20 +206,11 @@ export default Alchemy.Stack(
         ],
       });
 
-      // Forward host@ to Justin through Cloudflare Email Routing. The
-      // destination is account-scoped and must be verified (Cloudflare
-      // emails a link on first creation) before mail is delivered. The rule
-      // has a literal matcher, so it runs ahead of the zone catch-all that
-      // feeds the Worker's `email` handler.
-      yield* Cloudflare.Email.Address("HostForwardDestination", {
-        email: HOST_FORWARD.to,
-      }).pipe(Alchemy.RemovalPolicy.retain());
-      yield* Cloudflare.Email.Rule("HostForward", {
-        zone: PROD_ZONE,
-        name: "Forward host@ to sps@just-be.dev",
-        matchers: [{ type: "literal", field: "to", value: HOST_FORWARD.from }],
-        actions: [{ type: "forward", value: [HOST_FORWARD.to] }],
-      }).pipe(Alchemy.AdoptPolicy.adopt(true));
+      // host@sideprojectsaturday.com → sps@just-be.dev, through an Effect
+      // Worker subscribed to Cloudflare's email events (src/host-mail).
+      // The destination address is account-wide; keep it if this stack goes.
+      yield* ForwardDestination.pipe(Alchemy.RemovalPolicy.retain());
+      yield* HostMail;
 
       return { url: PROD_URL };
     }
